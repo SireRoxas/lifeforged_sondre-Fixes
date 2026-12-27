@@ -1649,6 +1649,17 @@ public final class StillLifeClimateBridge {
       return t * t * (3.0 - 2.0 * t);
    }
 
+   /** For distant ground (FarGround): heights without erosion for this thread, until switched off. */
+   static void quickHeights(boolean on) {
+      QUICK_HEIGHTS.set(on);
+   }
+
+   /** Like snowLineDistance, from the nearest quart alone. */
+   static double quickSnowLineDistance(int x, int y, int z) {
+      World w = active;
+      return w == null ? Double.NaN : (y - lineHeight(w, x >> 2, z >> 2, true)) / verticalScale();
+   }
+
    /** The mountain line (snow: the snow line) at a 4x4 column, in blocks, wander included. */
    private static double lineHeight(StillLifeClimateBridge.World w, int qx, int qz, boolean snow) {
       double t = quartTemperature(w, qx, qz);
@@ -1680,7 +1691,7 @@ public final class StillLifeClimateBridge {
 
    /** climateSnow at a 4x4 column (for the vegetation line), memoised per thread with the temperature. */
    private static double quartSnowiness(StillLifeClimateBridge.World w, int qx, int qz) {
-      TempCache c = TEMP_CACHE.get();
+      TempCache c = (QUICK_HEIGHTS.get() ? QUICK_TEMP_CACHE : TEMP_CACHE).get();
       int slot = (qx * 31 + qz) & (TempCache.SIZE - 1);
       if (c.sWorld[slot] == w && c.sqx[slot] == qx && c.sqz[slot] == qz) {
          return c.snow[slot];
@@ -1698,7 +1709,7 @@ public final class StillLifeClimateBridge {
 
    /** Still Life's latitude temperature (with its regional variation) of a 4x4 column, as the biome lookup computes it. */
    private static double quartTemperature(StillLifeClimateBridge.World w, int qx, int qz) {
-      TempCache c = TEMP_CACHE.get();
+      TempCache c = (QUICK_HEIGHTS.get() ? QUICK_TEMP_CACHE : TEMP_CACHE).get();
       int slot = (qx * 31 + qz) & (TempCache.SIZE - 1);
       if (c.world[slot] == w && c.qx[slot] == qx && c.qz[slot] == qz) {
          return c.value[slot];
@@ -1733,6 +1744,8 @@ public final class StillLifeClimateBridge {
    }
 
    private static final ThreadLocal<TempCache> TEMP_CACHE = ThreadLocal.withInitial(TempCache::new);
+   /** Quick heights give other values, which must not reach the biomes of chunks being generated. */
+   private static final ThreadLocal<TempCache> QUICK_TEMP_CACHE = ThreadLocal.withInitial(TempCache::new);
 
    private static final class TempCache {
       static final int SIZE = 512;
